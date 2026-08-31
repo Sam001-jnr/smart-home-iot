@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
+import { auth, db } from "./firebase/firebase";
+import {
+  doc,
+  setDoc,
+  onSnapshot,
+} from "firebase/firestore";
 
 import {
   LayoutDashboard,
@@ -24,8 +30,6 @@ import SettingsPage from "./pages/settings";
 
 import Login from "./login";
 import Register from "./register";
-
-import { auth } from "./firebase/firebase";
 
 import "./App.css";
 
@@ -56,6 +60,33 @@ export default function App() {
 
     return () => unsubscribe();
   }, []);
+
+  /* ================================
+     BULB STATUS LISTENER
+  ================================= */
+
+  useEffect(() => {
+    if (!user) return;
+
+    const bulbRef = doc(db, "devices", "smart-bulb");
+
+    const unsubscribe = onSnapshot(
+      bulbRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          setBulbOn(Boolean(data.state));
+        } else {
+          setBulbOn(false);
+        }
+      },
+      (error) => {
+        console.error("Bulb status error:", error);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [user]);
 
   /* ================================
      THEME
@@ -112,13 +143,32 @@ export default function App() {
      BULB CONTROL
   ================================= */
 
-  function toggleBulb() {
+  async function toggleBulb() {
+    if (!user) return;
+
     setLoading(true);
 
-    setTimeout(() => {
-      setBulbOn((previous) => !previous);
+    try {
+      const newState = !bulbOn;
+
+      await setDoc(
+        doc(db, "devices", "smart-bulb"),
+        {
+          name: "Living Room Bulb",
+          type: "smart-bulb",
+          state: newState,
+          userId: user.uid,
+          updatedAt: new Date(),
+        },
+        { merge: true }
+      );
+
+      setBulbOn(newState);
+    } catch (error) {
+      console.error("Failed to control bulb:", error);
+    } finally {
       setLoading(false);
-    }, 300);
+    }
   }
 
   /* ================================
@@ -194,7 +244,6 @@ export default function App() {
           : "bg-slate-50 text-slate-900"
       }`}
     >
-
       {/* MOBILE HEADER */}
 
       <header
@@ -205,7 +254,6 @@ export default function App() {
         }`}
       >
         <div className="flex items-center gap-3">
-
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600 text-white shadow-lg shadow-violet-500/20">
             <Home size={18} />
           </div>
@@ -225,7 +273,6 @@ export default function App() {
               IoT Automation
             </p>
           </div>
-
         </div>
 
         <button
@@ -242,7 +289,6 @@ export default function App() {
             <Menu size={19} />
           )}
         </button>
-
       </header>
 
       {/* SIDEBAR */}
@@ -258,7 +304,6 @@ export default function App() {
             : "border-slate-200 bg-white"
         }`}
       >
-
         {/* BRAND */}
 
         <div
@@ -268,7 +313,6 @@ export default function App() {
               : "border-slate-100"
           }`}
         >
-
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-600 text-white shadow-lg shadow-violet-500/20">
             <Home size={20} />
           </div>
@@ -288,13 +332,11 @@ export default function App() {
               IoT Automation
             </p>
           </div>
-
         </div>
 
         {/* NAVIGATION */}
 
         <nav className="px-3 py-6">
-
           <p
             className={`mb-3 px-3 text-[9px] font-bold uppercase tracking-[0.2em] ${
               theme === "dark"
@@ -370,13 +412,11 @@ export default function App() {
             dark={theme === "dark"}
             onClick={() => navigate("settings")}
           />
-
         </nav>
 
         {/* USER + CONNECTION */}
 
         <div className="absolute bottom-5 left-4 right-4">
-
           <div
             className={`mb-3 rounded-2xl border p-3 ${
               theme === "dark"
@@ -384,7 +424,6 @@ export default function App() {
                 : "border-slate-200 bg-slate-50"
             }`}
           >
-
             <p
               className={`truncate text-[9px] font-medium ${
                 theme === "dark"
@@ -394,7 +433,6 @@ export default function App() {
             >
               {user?.email}
             </p>
-
           </div>
 
           <div
@@ -404,16 +442,13 @@ export default function App() {
                 : "border-emerald-200 bg-emerald-50"
             }`}
           >
-
             <div className="flex items-center gap-3">
-
               <Wifi
                 size={17}
                 className="text-emerald-500"
               />
 
               <div>
-
                 <p className="text-[10px] font-bold text-emerald-500">
                   IoT Online
                 </p>
@@ -421,11 +456,8 @@ export default function App() {
                 <p className="text-[8px] text-emerald-500/70">
                   System connected
                 </p>
-
               </div>
-
             </div>
-
           </div>
 
           <button
@@ -439,9 +471,7 @@ export default function App() {
             <LogOut size={15} />
             Logout
           </button>
-
         </div>
-
       </aside>
 
       {/* MOBILE OVERLAY */}
@@ -456,7 +486,6 @@ export default function App() {
       {/* MAIN */}
 
       <main className="min-h-screen lg:ml-64">
-
         {/* TOP BAR */}
 
         <div
@@ -466,9 +495,7 @@ export default function App() {
               : "border-slate-200 bg-white/90"
           }`}
         >
-
           <div>
-
             <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-violet-500">
               SMART HOME CONTROL CENTER
             </p>
@@ -482,25 +509,20 @@ export default function App() {
             >
               Monitor and control your connected home.
             </p>
-
           </div>
 
           <div className="flex items-center gap-2 rounded-full border border-emerald-900/30 bg-emerald-950/20 px-4 py-2">
-
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
 
             <span className="text-[9px] font-bold text-emerald-500">
               SYSTEM ONLINE
             </span>
-
           </div>
-
         </div>
 
         {/* PAGE CONTENT */}
 
         <div className="pt-16 lg:pt-0">
-
           {activePage === "dashboard" && (
             <Dashboard
               bulbOn={bulbOn}
@@ -525,15 +547,11 @@ export default function App() {
               changeTheme={changeTheme}
             />
           )}
-
         </div>
-
       </main>
-
     </div>
   );
 }
-
 
 /* ================================
    NAVIGATION ITEM
