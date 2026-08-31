@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+
 import {
   LayoutDashboard,
   Lightbulb,
@@ -10,6 +12,7 @@ import {
   Wifi,
   Menu,
   X,
+  LogOut,
 } from "lucide-react";
 
 import Dashboard from "./pages/dashboard";
@@ -19,9 +22,18 @@ import Security from "./pages/security";
 import ActivityPage from "./pages/activity";
 import SettingsPage from "./pages/settings";
 
+import Login from "./login";
+import Register from "./register";
+
+import { auth } from "./firebase/firebase";
+
 import "./App.css";
 
 export default function App() {
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [showRegister, setShowRegister] = useState(false);
+
   const [activePage, setActivePage] = useState("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -31,6 +43,23 @@ export default function App() {
   const [theme, setTheme] = useState(
     localStorage.getItem("theme") || "system"
   );
+
+  /* ================================
+     AUTHENTICATION
+  ================================= */
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setAuthLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  /* ================================
+     THEME
+  ================================= */
 
   useEffect(() => {
     applyTheme(theme);
@@ -79,6 +108,10 @@ export default function App() {
     setTheme(newTheme);
   }
 
+  /* ================================
+     BULB CONTROL
+  ================================= */
+
   function toggleBulb() {
     setLoading(true);
 
@@ -88,10 +121,70 @@ export default function App() {
     }, 300);
   }
 
+  /* ================================
+     NAVIGATION
+  ================================= */
+
   function navigate(page) {
     setActivePage(page);
     setSidebarOpen(false);
   }
+
+  /* ================================
+     LOGOUT
+  ================================= */
+
+  async function handleLogout() {
+    try {
+      await signOut(auth);
+    } catch (error) {
+      console.error("Logout error:", error);
+    }
+  }
+
+  /* ================================
+     AUTH LOADING
+  ================================= */
+
+  if (authLoading) {
+    return (
+      <div className="auth-loading">
+        <div className="auth-loading-card">
+          <div className="loading-logo">
+            <Home size={22} />
+          </div>
+
+          <h2>SmartHome</h2>
+
+          <p>Loading your smart home...</p>
+        </div>
+      </div>
+    );
+  }
+
+  /* ================================
+     LOGIN / REGISTER
+  ================================= */
+
+  if (!user) {
+    if (showRegister) {
+      return (
+        <Register
+          onLogin={() => setShowRegister(false)}
+        />
+      );
+    }
+
+    return (
+      <Login
+        onRegister={() => setShowRegister(true)}
+      />
+    );
+  }
+
+  /* ================================
+     MAIN APPLICATION
+  ================================= */
 
   return (
     <div
@@ -143,11 +236,14 @@ export default function App() {
               : "bg-slate-100 text-slate-700"
           }`}
         >
-          {sidebarOpen ? <X size={19} /> : <Menu size={19} />}
+          {sidebarOpen ? (
+            <X size={19} />
+          ) : (
+            <Menu size={19} />
+          )}
         </button>
 
       </header>
-
 
       {/* SIDEBAR */}
 
@@ -194,7 +290,6 @@ export default function App() {
           </div>
 
         </div>
-
 
         {/* NAVIGATION */}
 
@@ -278,10 +373,29 @@ export default function App() {
 
         </nav>
 
-
-        {/* CONNECTION */}
+        {/* USER + CONNECTION */}
 
         <div className="absolute bottom-5 left-4 right-4">
+
+          <div
+            className={`mb-3 rounded-2xl border p-3 ${
+              theme === "dark"
+                ? "border-neutral-800 bg-neutral-900/60"
+                : "border-slate-200 bg-slate-50"
+            }`}
+          >
+
+            <p
+              className={`truncate text-[9px] font-medium ${
+                theme === "dark"
+                  ? "text-neutral-300"
+                  : "text-slate-600"
+              }`}
+            >
+              {user?.email}
+            </p>
+
+          </div>
 
           <div
             className={`rounded-2xl border p-4 ${
@@ -314,10 +428,21 @@ export default function App() {
 
           </div>
 
+          <button
+            onClick={handleLogout}
+            className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-semibold transition ${
+              theme === "dark"
+                ? "border-neutral-800 text-neutral-400 hover:bg-neutral-900 hover:text-white"
+                : "border-slate-200 text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <LogOut size={15} />
+            Logout
+          </button>
+
         </div>
 
       </aside>
-
 
       {/* MOBILE OVERLAY */}
 
@@ -327,7 +452,6 @@ export default function App() {
           className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
         />
       )}
-
 
       {/* MAIN */}
 
@@ -373,7 +497,6 @@ export default function App() {
 
         </div>
 
-
         {/* PAGE CONTENT */}
 
         <div className="pt-16 lg:pt-0">
@@ -392,7 +515,9 @@ export default function App() {
 
           {activePage === "security" && <Security />}
 
-          {activePage === "activity" && <ActivityPage />}
+          {activePage === "activity" && (
+            <ActivityPage />
+          )}
 
           {activePage === "settings" && (
             <SettingsPage
@@ -410,7 +535,9 @@ export default function App() {
 }
 
 
-/* NAVIGATION ITEM */
+/* ================================
+   NAVIGATION ITEM
+================================ */
 
 function NavItem({
   icon,
